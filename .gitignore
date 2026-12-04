@@ -12,3 +12,4 @@ sessions/
 .idea/
 .vscode/
 .DS_Store
+.claude/worktrees/
