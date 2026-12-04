@@ -3,7 +3,7 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/anatolykoptev/go-twitter.svg)](https://pkg.go.dev/github.com/anatolykoptev/go-twitter)
 [![CI](https://github.com/anatolykoptev/go-twitter/actions/workflows/preflight.yml/badge.svg)](https://github.com/anatolykoptev/go-twitter/actions/workflows/preflight.yml)
 [![Release](https://img.shields.io/github/v/release/anatolykoptev/go-twitter)](https://github.com/anatolykoptev/go-twitter/releases)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
 An unofficial Go client for the X (Twitter) web API.
 
@@ -102,8 +102,9 @@ The project is pre-1.0, so the API can change between minor versions. It relies 
 | [Request format](docs/request-format.md) | What the client sends and how to configure it |
 | [Metrics](docs/metrics.md) | OpenTelemetry instruments and attributes |
 | [Maintenance](docs/maintenance.md) | Keeping GraphQL IDs current, tools, CI |
+| [x-web migration](docs/xweb-migration.md) | Generated inventory of the operations on X's new web client |
 
-Release history is in the [changelog](CHANGELOG.md).
+Every document in the repository is listed in [docs/INDEX.md](docs/INDEX.md). Release history is in the [changelog](CHANGELOG.md).
 
 ## Contributing
 
@@ -115,4 +116,4 @@ This is an independent project. It is not affiliated with, endorsed by or sponso
 
 ## License
 
-[MIT](LICENSE)
+[Apache-2.0](LICENSE)
