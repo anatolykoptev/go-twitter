@@ -77,6 +77,10 @@ const (
 	// operation (real ones declare <= 15); it also keeps their de-duplication
 	// from going quadratic on a hostile list.
 	maxArtifactNames = 256
+	// maxConflictIDs bounds the differing ids kept per operation name: a few
+	// ids prove the conflict; the cap also keeps the de-duplication from going
+	// quadratic across chunks.
+	maxConflictIDs = 8
 )
 
 var (
@@ -389,9 +393,16 @@ func (x *XWebExtractor) ConsumeContext(ctx context.Context, source string, body 
 			continue
 		}
 		if prev.ID != op.ID {
-			x.conflicts[op.Name] = appendUnique(x.conflicts[op.Name], op.ID)
-			x.log.Warn("x-web op id conflict: first kept",
-				slog.String("op", op.Name), slog.String("kept", prev.ID), slog.String("dropped", op.ID))
+			first := len(x.conflicts[op.Name]) == 0
+			if len(x.conflicts[op.Name]) < maxConflictIDs {
+				x.conflicts[op.Name] = appendUnique(x.conflicts[op.Name], op.ID)
+			}
+			if first {
+				// One Warn per op: logging every differing id on a hostile
+				// chunk would flood the log with the same name.
+				x.log.Warn("x-web op id conflict: first kept",
+					slog.String("op", op.Name), slog.String("kept", prev.ID), slog.String("dropped", op.ID))
+			}
 			continue
 		}
 		// Same id seen twice: a `*_parameters` chunk carries params only while

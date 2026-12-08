@@ -1,6 +1,8 @@
 package gqlextract
 
 import (
+	"bytes"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -192,6 +194,41 @@ func TestXWebExtractor_DedupeMergeConflict(t *testing.T) {
 	}
 	if got := x.Conflicts()["N"]; !reflect.DeepEqual(got, []string{"otherID"}) {
 		t.Errorf("conflicts = %v", got)
+	}
+}
+
+// Mutation: removing the length cap fails the length assertion; logging on every conflict fails the one-warning assertion.
+func TestXWebExtractor_ConflictIDsAreCapped(t *testing.T) {
+	var buf bytes.Buffer
+	x := NewXWebExtractor(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelWarn})))
+	const chunks, perChunk = 40, 50
+	emit := func(k int) string {
+		id := fmt.Sprintf("id%d", k)
+		if k == 0 {
+			id = "idFirst"
+		}
+		return fmt.Sprintf("q={params:{id:`%s`,metadata:{},name:`N`,operationKind:`query`,text:null}};", id)
+	}
+	// Every artifact in every chunk must parse; the body shape is the same one
+	// the dedupe test uses.
+	for c := 0; c < chunks; c++ {
+		var body strings.Builder
+		for j := 0; j < perChunk; j++ {
+			body.WriteString(emit(c*perChunk + j))
+		}
+		if got := ParseRelayArtifacts("u", []byte(body.String())); len(got) != perChunk {
+			t.Fatalf("chunk %d: parsed %d artifacts, want %d", c, len(got), perChunk)
+		}
+		x.Consume("u", []byte(body.String()))
+	}
+	if got := x.Conflicts()["N"]; len(got) < 1 || len(got) > maxConflictIDs {
+		t.Errorf("len(conflicts) = %d, want 1..%d", len(got), maxConflictIDs)
+	}
+	if got := x.Result()["N"]; got != "idFirst" {
+		t.Errorf("kept id = %q, want idFirst", got)
+	}
+	if n := strings.Count(buf.String(), "x-web op id conflict"); n != 1 {
+		t.Errorf("conflict warnings = %d, want 1", n)
 	}
 }
 
