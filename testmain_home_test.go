@@ -17,7 +17,7 @@ func TestTestMainSandboxesHome(t *testing.T) {
 	}
 	tmp := os.TempDir()
 	rel, err := filepath.Rel(tmp, home)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, "..") {
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
 		t.Fatalf("HOME %q is not under temp dir %q", home, tmp)
 	}
 	dir := (&FileSessionStore{}).dir()
