@@ -97,6 +97,11 @@ func accountState(acc *Account, now time.Time) string {
 		if reactivateAt.IsZero() {
 			return telemetry.AccountStateDeactivated
 		}
+		if !reactivateAt.After(now) {
+			// The cooldown already expired: pool.Next re-activates this account
+			// lazily on its next pick, so the pool treats it as usable already.
+			return telemetry.AccountStateActive
+		}
 		return telemetry.AccountStateCoolingDown
 	}
 	if backoff.After(now) {

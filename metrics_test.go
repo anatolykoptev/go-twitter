@@ -478,17 +478,41 @@ func TestOutcomeForClass_CoversEveryClass(t *testing.T) {
 }
 
 func TestPoolAccountStates(t *testing.T) {
-	mk := func(name string) *Account { a := &Account{Username: name}; a.active = true; return a }
-	active, backoff, cooling, dead := mk("a"), mk("b"), mk("c"), mk("d")
 	now := time.Now()
+	mk := func(name string, active bool) *Account { a := &Account{Username: name}; a.active = active; return a }
+	backoff := mk("b", true)
 	backoff.proxyBackoff = now.Add(time.Minute)
-	cooling.active, cooling.reactivateAt = false, now.Add(time.Minute)
-	dead.active = false
-	c := &Client{pool: pool.New([]*Account{active, backoff, cooling, dead}, pool.DefaultConfig())}
+	cooling := mk("c", false)
+	cooling.reactivateAt = now.Add(time.Minute)
+	// Mutation: reverting the past-reactivateAt branch in accountState turns the
+	// last row RED (it would report cooling_down instead of active).
+	expired := mk("e", false)
+	expired.reactivateAt = now.Add(-time.Minute)
+	dead := mk("d", false)
+	failed := mk("f", false)
+	failed.proxyClientFailed = true
+	cases := []struct {
+		name string
+		acc  *Account
+		want string
+	}{
+		{"active", mk("a", true), telemetry.AccountStateActive},
+		{"proxy backoff", backoff, telemetry.AccountStateProxyBackoff},
+		{"cooling down: future reactivateAt", cooling, telemetry.AccountStateCoolingDown},
+		{"deactivated: zero reactivateAt", dead, telemetry.AccountStateDeactivated},
+		{"deactivated: proxy client failed", failed, telemetry.AccountStateDeactivated},
+		{"reactivated lazily: past reactivateAt", expired, telemetry.AccountStateActive},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, accountState(tc.acc, now))
+		})
+	}
 
+	c := &Client{pool: pool.New([]*Account{mk("a", true), backoff, cooling, expired, dead, failed}, pool.DefaultConfig())}
 	got := c.poolAccountStates(now)
 	assert.Equal(t, map[string]int64{
-		telemetry.AccountStateActive: 1, telemetry.AccountStateProxyBackoff: 1, telemetry.AccountStateCoolingDown: 1, telemetry.AccountStateDeactivated: 1,
+		telemetry.AccountStateActive: 2, telemetry.AccountStateProxyBackoff: 1, telemetry.AccountStateCoolingDown: 1, telemetry.AccountStateDeactivated: 2,
 	}, got)
 }
 
