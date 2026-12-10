@@ -97,7 +97,13 @@ func accountState(acc *Account, now time.Time) string {
 		if reactivateAt.IsZero() {
 			return telemetry.AccountStateDeactivated
 		}
-		return telemetry.AccountStateCoolingDown
+		if !now.After(reactivateAt) {
+			return telemetry.AccountStateCoolingDown
+		}
+		// The cooldown expired (pool.Next re-activates on now.After(reactivateAt)):
+		// the next pick re-activates this account lazily, so the pool already
+		// treats it as usable. Fall through to the proxy-backoff check, which
+		// the next pick applies to a re-activated account as well.
 	}
 	if backoff.After(now) {
 		return telemetry.AccountStateProxyBackoff

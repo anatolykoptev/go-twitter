@@ -324,7 +324,7 @@ sum to the pool size; all four states are always reported (zeros included).
 |---|---|
 | `active` | usable |
 | `proxy_backoff` | active, but its proxy is in exponential backoff |
-| `cooling_down` | soft-deactivated (auth/ban/failure cooldown); the pool reactivates it automatically |
+| `cooling_down` | soft-deactivated (auth/ban/failure cooldown) whose `reactivateAt` is still in the future; the pool reactivates it automatically. An account whose cooldown has already expired is reported as if re-activated (`active`, or `proxy_backoff` while its proxy is backed off): `pool.Next` re-activates it lazily on the next pick, so the pool treats it as eligible again (a proxy backoff can still keep it out of selection). |
 | `deactivated` | permanently deactivated (suspended) |
 
 ### `twitter.client.pool.inflight`
