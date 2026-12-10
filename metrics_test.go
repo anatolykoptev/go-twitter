@@ -484,10 +484,20 @@ func TestPoolAccountStates(t *testing.T) {
 	backoff.proxyBackoff = now.Add(time.Minute)
 	cooling := mk("c", false)
 	cooling.reactivateAt = now.Add(time.Minute)
-	// Mutation: reverting the past-reactivateAt branch in accountState turns the
-	// last row RED (it would report cooling_down instead of active).
+	// Mutation: reverting the past-reactivateAt handling in accountState (the
+	// cooldown check back to `!reactivateAt.IsZero()` alone) turns the
+	// "reactivated lazily" row RED: it would report cooling_down instead of active.
 	expired := mk("e", false)
 	expired.reactivateAt = now.Add(-time.Minute)
+	// Mutation: returning active straight from the expired branch (skipping the
+	// proxy-backoff check) turns the "expired cooldown + proxy backoff" row RED.
+	expiredBackoff := mk("x", false)
+	expiredBackoff.reactivateAt = now.Add(-time.Minute)
+	expiredBackoff.proxyBackoff = now.Add(time.Minute)
+	// Mutation: comparing with `!reactivateAt.After(now)` (inclusive) turns the
+	// "reactivateAt == now" row RED: pool.Next re-activates only on now.After.
+	boundary := mk("g", false)
+	boundary.reactivateAt = now
 	dead := mk("d", false)
 	failed := mk("f", false)
 	failed.proxyClientFailed = true
@@ -502,6 +512,8 @@ func TestPoolAccountStates(t *testing.T) {
 		{"deactivated: zero reactivateAt", dead, telemetry.AccountStateDeactivated},
 		{"deactivated: proxy client failed", failed, telemetry.AccountStateDeactivated},
 		{"reactivated lazily: past reactivateAt", expired, telemetry.AccountStateActive},
+		{"expired cooldown + proxy backoff", expiredBackoff, telemetry.AccountStateProxyBackoff},
+		{"cooling down: reactivateAt == now", boundary, telemetry.AccountStateCoolingDown},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -509,10 +521,10 @@ func TestPoolAccountStates(t *testing.T) {
 		})
 	}
 
-	c := &Client{pool: pool.New([]*Account{mk("a", true), backoff, cooling, expired, dead, failed}, pool.DefaultConfig())}
+	c := &Client{pool: pool.New([]*Account{mk("a", true), backoff, cooling, expired, expiredBackoff, boundary, dead, failed}, pool.DefaultConfig())}
 	got := c.poolAccountStates(now)
 	assert.Equal(t, map[string]int64{
-		telemetry.AccountStateActive: 2, telemetry.AccountStateProxyBackoff: 1, telemetry.AccountStateCoolingDown: 1, telemetry.AccountStateDeactivated: 2,
+		telemetry.AccountStateActive: 2, telemetry.AccountStateProxyBackoff: 2, telemetry.AccountStateCoolingDown: 2, telemetry.AccountStateDeactivated: 2,
 	}, got)
 }
 
